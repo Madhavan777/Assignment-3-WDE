@@ -1,0 +1,504 @@
+<!--
+E-Commerce Portal — Single-file demo
+Features:
+1. Top navigation (Home, Products, Contact Us, About Us)
+2. User Registration & Login modals with input validation (JS)
+3. Sections: Products grid, Orders list, Wishlist, Comments & Reviews, Customer Care, Reporting
+4. Client-side sample data & CRUD-ish interactions (add to wishlist, place order)
+5. Simple responsive layout, accessible controls
+
+How to use:
+1. Save this file as `index.html` and open in your browser.
+2. Optional: serve with a local server (e.g., `npx http-server`, `python -m http.server`)
+
+How to upload to GitHub (command-line):
+# initialize repo
+git init
+git add index.html
+git commit -m "Initial commit: E-Commerce single-file demo"
+# create repo on GitHub (use GitHub UI or gh CLI):
+# gh repo create my-ecommerce-demo --public --source=. --remote=origin
+git branch -M main
+git remote add origin https://github.com/<your-username>/<repo-name>.git
+git push -u origin main
+
+Notes:
+- This is a front-end demo only. For production, integrate with backend APIs, authentication, DB.
+- Customize styles, product data, and images.
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>E-Commerce Portal Demo</title>
+  <style>
+    /* Basic Reset */
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto, "Poppins", Arial, sans-serif;line-height:1.4;color:#111;background:#f6f7fb}
+    header{background:#0f1724;color:white;padding:12px 20px;position:sticky;top:0;z-index:50}
+    .container{max-width:1100px;margin:20px auto;padding:0 16px}
+    .nav{display:flex;align-items:center;justify-content:space-between}
+    .brand{font-weight:700;font-size:1.2rem}
+    nav ul{display:flex;gap:12px;list-style:none}
+    nav a{color:white;text-decoration:none;padding:8px;border-radius:6px}
+    nav a:hover{background:rgba(255,255,255,0.06)}
+    .actions{display:flex;gap:8px;align-items:center}
+    button.btn{background:#2563eb;color:white;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.12)}
+
+    /* Hero */
+    .hero{background:linear-gradient(90deg,#eef2ff, #ffffff);padding:28px;border-radius:12px;display:flex;gap:20px;align-items:center}
+    .hero h1{font-size:1.6rem;margin-bottom:6px}
+    .hero p{color:#334155}
+
+    /* Grid */
+    .grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:18px}
+    .card{background:white;padding:12px;border-radius:10px;box-shadow:0 6px 16px rgba(11,15,30,0.04)}
+
+    /* Products */
+    .products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+    .product{padding:12px;border-radius:8px;border:1px solid #e6eef8;text-align:center}
+    .product img{width:100%;height:120px;object-fit:contain}
+    .product h4{margin-top:8px;font-size:0.95rem}
+    .product .price{font-weight:700;margin-top:6px}
+    .product .actions{justify-content:center;margin-top:8px}
+
+    /* Right column */
+    .tabs{display:flex;gap:6px;border-bottom:1px solid #e6eef8;padding-bottom:8px;margin-bottom:10px}
+    .tab{padding:6px 10px;border-radius:8px;background:transparent;cursor:pointer}
+    .tab.active{background:#eef2ff}
+
+    ul.list{list-style:none;padding:6px}
+    li.row{display:flex;justify-content:space-between;padding:8px 6px;border-bottom:1px dashed #eef2ff}
+    .muted{color:#64748b;font-size:0.9rem}
+
+    /* Modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.6);display:none;align-items:center;justify-content:center}
+    .modal{background:white;padding:16px;border-radius:10px;min-width:320px;max-width:420px}
+    .modal h3{margin-bottom:8px}
+    .form-group{margin-bottom:10px}
+    .form-group label{display:block;margin-bottom:6px;font-size:0.9rem}
+    .form-group input, .form-group textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px}
+    .error{color:#dc2626;font-size:0.85rem;margin-top:6px}
+    .success{color:#16a34a}
+
+    /* Footer */
+    footer{margin-top:20px;padding:24px;background:transparent;text-align:center;color:#334155}
+
+    @media (max-width:900px){
+      .grid{grid-template-columns:1fr}
+      .actions button{padding:6px 8px}
+      .hero{flex-direction:column;align-items:flex-start}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">ShopEasy</div>
+      <nav>
+        <ul>
+          <li><a href="#home" data-link>Home</a></li>
+          <li><a href="#products" data-link>Products</a></li>
+          <li><a href="#contact" data-link>Contact Us</a></li>
+          <li><a href="#about" data-link>About Us</a></li>
+        </ul>
+      </nav>
+      <div class="actions">
+        <button class="ghost" id="view-wishlist">Wishlist (<span id="wishlist-count">0</span>)</button>
+        <button class="btn" id="open-login">Login / Register</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="home" class="hero card">
+      <div style="flex:1">
+        <h1>Welcome to ShopEasy — your demo e-commerce portal</h1>
+        <p>Browse sample products, add to wishlist, place orders, and test the login/registration validation.</p>
+      </div>
+      <div style="width:220px;text-align:right">
+        <img src="https://via.placeholder.com/200x120?text=ShopEasy" alt="shop demo" style="border-radius:8px">
+      </div>
+    </section>
+
+    <div class="grid">
+      <div>
+        <div class="card" id="products" aria-live="polite">
+          <h3>Products</h3>
+          <div class="products-grid" id="products-grid"></div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3>Customer Reviews</h3>
+          <ul class="list" id="reviews-list"></ul>
+          <div style="margin-top:8px">
+            <h4>Add a review</h4>
+            <div class="form-group">
+              <label for="review-text">Your review</label>
+              <textarea id="review-text" rows="3"></textarea>
+            </div>
+            <button class="btn" id="submit-review">Submit Review</button>
+          </div>
+        </div>
+      </div>
+
+      <aside>
+        <div class="card">
+          <div class="tabs" role="tablist">
+            <div class="tab active" data-tab="orders">Orders</div>
+            <div class="tab" data-tab="wishlist">Wishlist</div>
+            <div class="tab" data-tab="care">Customer Care</div>
+            <div class="tab" data-tab="reports">Reporting</div>
+          </div>
+
+          <div id="tab-content">
+            <!-- Orders -->
+            <div data-panel="orders">
+              <h4>Orders List</h4>
+              <ul class="list" id="orders-list"></ul>
+            </div>
+
+            <!-- Wishlist -->
+            <div data-panel="wishlist" style="display:none">
+              <h4>Wishlist</h4>
+              <ul class="list" id="wishlist-list"></ul>
+            </div>
+
+            <!-- Customer Care -->
+            <div data-panel="care" style="display:none">
+              <h4>Customer Care</h4>
+              <p class="muted">For demo issues contact:</p>
+              <p>Email: support@shopeasy.demo</p>
+              <p>Phone: +91 98765 43210</p>
+              <div style="margin-top:8px">
+                <h5>Raise a ticket</h5>
+                <div class="form-group">
+                  <label for="ticket-subject">Subject</label>
+                  <input id="ticket-subject">
+                </div>
+                <div class="form-group">
+                  <label for="ticket-desc">Description</label>
+                  <textarea id="ticket-desc" rows="3"></textarea>
+                </div>
+                <button class="btn" id="submit-ticket">Submit Ticket</button>
+                <div id="ticket-result"></div>
+              </div>
+            </div>
+
+            <!-- Reporting -->
+            <div data-panel="reports" style="display:none">
+              <h4>Reporting options</h4>
+              <ul class="list">
+                <li class="row"><span>Sales report (last 30 days)</span><button class="btn" id="download-sales">Download</button></li>
+                <li class="row"><span>User activity</span><button class="btn">View</button></li>
+                <li class="row"><span>Inventory status</span><button class="btn">View</button></li>
+              </ul>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h4>Quick actions</h4>
+          <ul class="list">
+            <li class="row"><span>View Orders</span><button class="btn" onclick="switchTab('orders')">Open</button></li>
+            <li class="row"><span>View Wishlist</span><button class="btn" onclick="switchTab('wishlist')">Open</button></li>
+            <li class="row"><span>Contact Support</span><button class="btn" onclick="switchTab('care')">Open</button></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <section id="about" class="card" style="margin-top:16px">
+      <h3>About Us</h3>
+      <p class="muted">ShopEasy is a demo e-commerce portal built to demonstrate front-end features: navigation, forms & validation, lists (orders/wishlist), reviews, and basic interactions. Not connected to a backend in this demo.</p>
+    </section>
+
+    <section id="contact" class="card" style="margin-top:12px">
+      <h3>Contact Us</h3>
+      <p>Use the customer care tab or send an email to <strong>support@shopeasy.demo</strong>.</p>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      <small>© 2025 ShopEasy Demo • Built for learning & prototyping</small>
+    </div>
+  </footer>
+
+  <!-- Modal for Login/Register -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h3 id="modal-title">Login</h3>
+      <div id="auth-forms">
+        <!-- Login form -->
+        <div id="login-form">
+          <div class="form-group">
+            <label for="login-email">Email</label>
+            <input id="login-email" type="email" placeholder="you@example.com">
+            <div class="error" id="login-email-error"></div>
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" placeholder="At least 6 characters">
+            <div class="error" id="login-password-error"></div>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+            <button class="ghost" id="show-register">Register</button>
+            <button class="btn" id="submit-login">Login</button>
+          </div>
+          <div id="login-result" style="margin-top:8px"></div>
+        </div>
+
+        <!-- Register form (hidden initially) -->
+        <div id="register-form" style="display:none">
+          <div class="form-group">
+            <label for="reg-name">Full name</label>
+            <input id="reg-name" type="text" placeholder="Your name">
+            <div class="error" id="reg-name-error"></div>
+          </div>
+          <div class="form-group">
+            <label for="reg-email">Email</label>
+            <input id="reg-email" type="email" placeholder="you@example.com">
+            <div class="error" id="reg-email-error"></div>
+          </div>
+          <div class="form-group">
+            <label for="reg-password">Password</label>
+            <input id="reg-password" type="password" placeholder="Min 6 characters">
+            <div class="error" id="reg-password-error"></div>
+          </div>
+          <div class="form-group">
+            <label for="reg-confirm">Confirm Password</label>
+            <input id="reg-confirm" type="password" placeholder="Re-type password">
+            <div class="error" id="reg-confirm-error"></div>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+            <button class="ghost" id="show-login">Back</button>
+            <button class="btn" id="submit-register">Register</button>
+          </div>
+          <div id="register-result" style="margin-top:8px"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+<script>
+// Sample product data
+const products = [
+  {id:1, title:'Mechanical Keyboard', price:3499, img:'https://via.placeholder.com/200x120?text=Keyboard'},
+  {id:2, title:'Gaming Mouse', price:1299, img:'https://via.placeholder.com/200x120?text=Mouse'},
+  {id:3, title:'27" Monitor', price:14999, img:'https://via.placeholder.com/200x120?text=Monitor'},
+  {id:4, title:'Webcam', price:1999, img:'https://via.placeholder.com/200x120?text=Webcam'},
+  {id:5, title:'USB-C Hub', price:899, img:'https://via.placeholder.com/200x120?text=USB-C+Hub'},
+  {id:6, title:'Laptop Stand', price:799, img:'https://via.placeholder.com/200x120?text=Stand'}
+];
+
+// In-memory user + lists
+let user = null; // {name,email}
+let orders = [];
+let wishlist = [];
+let reviews = [
+  {name:'Ari', text:'Great demo site, clean UI!'},
+  {name:'Rishi', text:'Loved the product selection.'}
+];
+
+// Utilities
+const $ = id => document.getElementById(id);
+
+function renderProducts(){
+  const grid = $('products-grid');
+  grid.innerHTML = '';
+  products.forEach(p=>{
+    const el = document.createElement('div'); el.className='product';
+    el.innerHTML = `
+      <img src="${p.img}" alt="${p.title}">
+      <h4>${p.title}</h4>
+      <div class="price">₹ ${p.price}</div>
+      <div class="actions">
+        <button class="btn" onclick="addToCart(${p.id})">Buy</button>
+        <button class="ghost" onclick="toggleWishlist(${p.id})">Wishlist</button>
+      </div>
+    `;
+    grid.appendChild(el);
+  })
+}
+
+function renderLists(){
+  // orders
+  const ol = $('orders-list'); ol.innerHTML='';
+  if(orders.length===0) ol.innerHTML='<li class="muted">No orders yet</li>';
+  orders.forEach(o=>{
+    const li = document.createElement('li'); li.className='row';
+    li.innerHTML = `<span>${o.title} — ₹ ${o.price}</span><span class="muted">${new Date(o.date).toLocaleString()}</span>`;
+    ol.appendChild(li);
+  })
+
+  // wishlist
+  const wl = $('wishlist-list'); wl.innerHTML='';
+  if(wishlist.length===0) wl.innerHTML='<li class="muted">Wishlist is empty</li>';
+  wishlist.forEach(w=>{
+    const li = document.createElement('li'); li.className='row';
+    li.innerHTML = `<span>${w.title} — ₹ ${w.price}</span><div><button class="ghost" onclick="removeFromWishlist(${w.id})">Remove</button><button class="btn" onclick="buyFromWishlist(${w.id})">Buy</button></div>`;
+    wl.appendChild(li);
+  })
+  $('wishlist-count').textContent = wishlist.length;
+
+  // reviews
+  const rl = $('reviews-list'); rl.innerHTML='';
+  reviews.forEach(r=>{
+    const li = document.createElement('li'); li.className='row';
+    li.innerHTML = `<div><strong>${r.name}</strong><div class="muted">${r.text}</div></div>`;
+    rl.appendChild(li);
+  })
+}
+
+// Actions
+function addToCart(id){
+  const p = products.find(x=>x.id===id);
+  if(!p) return;
+  orders.push({id:p.id,title:p.title,price:p.price,date:Date.now()});
+  alert('Order placed for '+p.title);
+  renderLists();
+}
+
+function toggleWishlist(id){
+  const p = products.find(x=>x.id===id);
+  if(!p) return;
+  const exists = wishlist.find(x=>x.id===id);
+  if(exists){
+    wishlist = wishlist.filter(x=>x.id!==id);
+  } else {
+    wishlist.push(p);
+  }
+  renderLists();
+}
+
+function removeFromWishlist(id){
+  wishlist = wishlist.filter(x=>x.id!==id);
+  renderLists();
+}
+
+function buyFromWishlist(id){
+  const p = wishlist.find(x=>x.id===id);
+  if(!p) return;
+  addToCart(id);
+  removeFromWishlist(id);
+}
+
+// Tabs
+const tabs = document.querySelectorAll('.tab');
+const panels = document.querySelectorAll('[data-panel]');
+
+tabs.forEach(t=>t.addEventListener('click', (e)=>{
+  tabs.forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  const name = t.getAttribute('data-tab');
+  panels.forEach(p=>p.style.display = p.getAttribute('data-panel')===name ? 'block': 'none');
+}));
+
+function switchTab(name){
+  tabs.forEach(t=>t.classList.toggle('active', t.getAttribute('data-tab')===name));
+  panels.forEach(p=>p.style.display = p.getAttribute('data-panel')===name ? 'block': 'none');
+}
+
+// Reviews
+$('submit-review').addEventListener('click', ()=>{
+  const text = $('review-text').value.trim();
+  if(!text){alert('Please add a review.');return}
+  reviews.unshift({name: user? user.name: 'Guest', text});
+  $('review-text').value='';
+  renderLists();
+});
+
+// Tickets
+$('submit-ticket').addEventListener('click', ()=>{
+  const subject = $('ticket-subject').value.trim();
+  const desc = $('ticket-desc').value.trim();
+  if(!subject || !desc){$('ticket-result').innerHTML = '<div class="error">All fields required</div>';return}
+  $('ticket-result').innerHTML = '<div class="success">Ticket submitted — ref #'+Math.floor(Math.random()*90000+10000)+'</div>';
+  $('ticket-subject').value='';$('ticket-desc').value='';
+});
+
+// Modal logic & Validation
+const backdrop = $('modal-backdrop');
+$('open-login').addEventListener('click', ()=>{openModal()});
+$('show-register').addEventListener('click', ()=>{toggleAuth('register')});
+$('show-login').addEventListener('click', ()=>{toggleAuth('login')});
+
+function openModal(){ backdrop.style.display='flex'; toggleAuth('login'); }
+window.addEventListener('click',(e)=>{ if(e.target===backdrop) backdrop.style.display='none'; })
+
+function toggleAuth(mode){
+  $('login-form').style.display = mode==='login' ? 'block' : 'none';
+  $('register-form').style.display = mode==='register' ? 'block' : 'none';
+  $('modal-title').textContent = mode==='login' ? 'Login' : 'Register';
+}
+
+// Validation helpers
+function isEmail(email){
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+$('submit-register').addEventListener('click', ()=>{
+  // reset
+  ['reg-name-error','reg-email-error','reg-password-error','reg-confirm-error','register-result'].forEach(id=>$(id).textContent='');
+  const name = $('reg-name').value.trim();
+  const email = $('reg-email').value.trim();
+  const pwd = $('reg-password').value;
+  const conf = $('reg-confirm').value;
+  let ok=true;
+  if(name.length<3){$('reg-name-error').textContent='Name must be at least 3 characters'; ok=false}
+  if(!isEmail(email)){ $('reg-email-error').textContent='Enter a valid email'; ok=false }
+  if(pwd.length<6){ $('reg-password-error').textContent='Password must be at least 6 chars'; ok=false }
+  if(pwd!==conf){ $('reg-confirm-error').textContent='Passwords do not match'; ok=false }
+  if(!ok) return;
+  // register user (demo: store in memory)
+  user = {name,email};
+  $('register-result').innerHTML = '<div class="success">Registered as '+name+'</div>';
+  // reset fields
+  $('reg-name').value='';$('reg-email').value='';$('reg-password').value='';$('reg-confirm').value='';
+  setTimeout(()=>{ backdrop.style.display='none'; updateAuthUI(); },800);
+});
+
+$('submit-login').addEventListener('click', ()=>{
+  ['login-email-error','login-password-error','login-result'].forEach(id=>$(id).textContent='');
+  const email = $('login-email').value.trim();
+  const pwd = $('login-password').value;
+  let ok=true;
+  if(!isEmail(email)){ $('login-email-error').textContent='Enter a valid email'; ok=false }
+  if(pwd.length<6){ $('login-password-error').textContent='Password must be at least 6 chars'; ok=false }
+  if(!ok) return;
+  // Demo: accept any email/password if validations pass
+  user = {name: email.split('@')[0], email};
+  $('login-result').innerHTML = '<div class="success">Logged in as '+user.name+'</div>';
+  $('login-email').value='';$('login-password').value='';
+  setTimeout(()=>{ backdrop.style.display='none'; updateAuthUI(); },800);
+});
+
+function updateAuthUI(){
+  const btn = document.getElementById('open-login');
+  if(user){ btn.textContent = 'Hi, '+user.name; btn.disabled=false; }
+}
+
+// Wishlist quick button
+$('view-wishlist').addEventListener('click', ()=>{ switchTab('wishlist'); });
+
+// Download sales report (demo)
+$('download-sales').addEventListener('click', ()=>{
+  const csv = 'Date,OrderTitle,Price\n' + orders.map(o=>`${new Date(o.date).toISOString()},${o.title},${o.price}`).join('\n');
+  const blob = new Blob([csv],{type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='sales-report.csv'; document.body.appendChild(a); a.click(); a.remove();
+});
+
+// Init
+renderProducts(); renderLists();
+
+</script>
+</body>
+</html>
